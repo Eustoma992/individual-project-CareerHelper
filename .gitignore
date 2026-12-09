@@ -29,3 +29,6 @@ Thumbs.db
 
 # 静态站 E2E 截图与临时产物
 .e2e/
+
+# skill 评审的回滚备份（临时产物，不进仓库）
+docs/skill-review/backup-*/
