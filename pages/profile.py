@@ -70,6 +70,11 @@ if ivs:
                          f"{'（追问）' if r.get('is_followup') else ''} · 得分 {score if score is not None else '—'}"):
             st.markdown(f"**❓ {r['question']}**")
             st.markdown(f"**你的回答：** {r['answer']}")
+            if r.get("audio"):
+                st.markdown("**🔊 回放我的回答**")
+                st.audio(r["audio"], format="audio/" + r["audio"].split(";")[0].replace("data:", ""))
+            elif r.get("audio_skipped"):
+                st.caption(r["audio_skipped"])
             ev = r.get("evaluation", {})
             if ev.get("logic"):
                 st.markdown(f"- **逻辑框架：** {ev['logic']}")

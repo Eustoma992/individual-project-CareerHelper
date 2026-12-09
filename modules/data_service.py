@@ -48,9 +48,15 @@ def append_written_record(position, total, correct_count, accuracy,
 
 
 def append_interview_record(position, round_name, question, answer,
-                            evaluation, is_followup=False):
+                            evaluation, is_followup=False, audio_bytes=None,
+                            audio_suffix="wav"):
+    """追加一条面试记录。audio_bytes 为录音原始字节，存为 base64 供回放。
+
+    录音仅落本地 user_records.json（该文件已在 .gitignore），不上传任何服务。
+    单段超过 400KB 时丢弃音频但保留文字记录，避免本地 JSON 膨胀失控。
+    """
     records = load_records()
-    records["interview"].append({
+    entry = {
         "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "ts": time.time(),
         "position": position,
@@ -60,7 +66,17 @@ def append_interview_record(position, round_name, question, answer,
         "score": evaluation.get("score"),
         "is_followup": is_followup,
         "evaluation": evaluation,
-    })
+    }
+    if audio_bytes:
+        if len(audio_bytes) <= 400 * 1024:
+            import base64
+            mime = {"wav": "audio/wav", "mp3": "audio/mp3", "webm": "audio/webm",
+                    "ogg": "audio/ogg", "m4a": "audio/mp4"}.get(audio_suffix.lower(), "audio/wav")
+            entry["audio"] = "data:%s;base64,%s" % (
+                mime, base64.b64encode(audio_bytes).decode("ascii"))
+        else:
+            entry["audio_skipped"] = "录音超过 400KB，未保存"
+    records["interview"].append(entry)
     save_records(records)
 
 

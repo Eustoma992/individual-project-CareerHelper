@@ -115,7 +115,7 @@
   }
 
   /* ---------------- 路由 ---------------- */
-  var VIEWS = ["home", "board", "written", "interview", "lab", "review"];
+  var VIEWS = ["home", "board", "written", "interview", "review"];
   var current = "home";
   function go(name) {
     if (VIEWS.indexOf(name) < 0) name = "home";
@@ -131,7 +131,6 @@
     if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (name === "board") renderBoard();
-    if (name === "lab" && window.Lab) window.Lab.init();
     if (name === "review") renderReview();
   }
 
@@ -497,6 +496,8 @@
   /* ---------------- 面试 ---------------- */
   var iv = null;
   var recog = null, recognizing = false;
+  var recorder = null, recChunks = [], recording = false, recTimer = null;
+  var currentAudio = null;   // 本题录音的 data URL（提交时随记录落盘）
 
   function buildQueue(p, round) {
     var bank = POS[p].interview;
@@ -537,6 +538,7 @@
     $("#btn-iv-submit").disabled = false;
     $("#btn-iv-submit").textContent = "提交回答，查看评估";
     $("#btn-iv-follow").disabled = false;
+    resetRecording();
   }
 
   function updateCounter() {
@@ -647,11 +649,13 @@
     $("#btn-iv-follow").disabled = true;
 
     evaluate(q, answer).then(function (ev) {
-      iv.transcript.push({ question: q, answer: answer, evaluation: ev });
+      var audio = currentAudio;
+      iv.transcript.push({ question: q, answer: answer, evaluation: ev, audio: audio });
       addRecord({
         kind: "interview", position: iv.position, round: iv.round, time: nowStr(),
-        question: q, answer: answer, score: ev.score, engine: ev.engine
+        question: q, answer: answer, score: ev.score, engine: ev.engine, audio: audio
       });
+      resetRecording();
       showFeedback(ev, answer);
     });
   }
@@ -686,7 +690,9 @@
     var cur = qText(iv.queue[iv.idx]);
     var last = iv.transcript[iv.transcript.length - 1];
     if (!last || last.question !== cur) {
-      iv.transcript.push({ question: cur, answer: $("#iv-answer").value.trim(), evaluation: { score: null, engine: "followup" } });
+      iv.transcript.push({ question: cur, answer: $("#iv-answer").value.trim(),
+        evaluation: { score: null, engine: "followup" }, audio: currentAudio });
+      resetRecording();
     }
     iv.followups++;
     iv.idx++;
@@ -711,6 +717,7 @@
         var ev = t.evaluation;
         return '<div class="review-item" style="margin-bottom:10px"><h4>❓ ' + esc(t.question) + "</h4>" +
           '<div class="ans">' + esc(t.answer || "（未作答）") + "</div>" +
+          audioTag(t.audio, "听我当时的回答") +
           "<p style='margin-top:8px'><b>逻辑：</b>" + esc(ev.logic || "—") + "</p>" +
           "<p><b>覆盖：</b>" + esc(ev.coverage || "—") + "</p>" +
           "<p><b>建议：</b>" + esc(ev.suggestions || "—") + "</p></div>";
@@ -722,6 +729,7 @@
           (t.evaluation.score == null ? "未评分" : t.evaluation.score + " 分") + "</h4>" +
           "<p><b>面试官：</b>" + esc(t.question) + "</p>" +
           '<div class="ans"><b>你：</b> ' + esc(t.answer || "（跳过）") + "</div>" +
+          audioTag(t.audio, "听我当时的回答") +
           (t.evaluation.suggestions ? "<p style='margin-top:6px' class='tiny'>" + esc(t.evaluation.suggestions) + "</p>" : "") +
           "</div>";
       }).join("") + "</div>";
@@ -806,6 +814,79 @@
     } catch (e) { toast("无法启动麦克风：" + e.message); }
   }
 
+  /* ---------------- 回答录音（本机回放） ---------------- */
+  function resetRecording() {
+    if (recTimer) { clearTimeout(recTimer); recTimer = null; }
+    if (recorder && recorder.state !== "inactive") { try { recorder.stop(); } catch (e) {} }
+    recorder = null; recChunks = []; recording = false; currentAudio = null;
+    var box = $("#iv-record-play");
+    if (box) { box.hidden = true; box.innerHTML = ""; }
+    var btn = $("#btn-iv-record");
+    if (btn) { btn.textContent = "⏺ 录下我的回答"; btn.classList.remove("is-rec"); }
+    var hint = $("#iv-record-hint");
+    if (hint) hint.textContent = "录音仅存本机，提交后可在回放里重听";
+  }
+
+  function toggleRecording() {
+    if (recording) { if (recorder) recorder.stop(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+      toast("当前浏览器不支持录音，请用 Chrome / Edge（需 https 或 localhost）");
+      return;
+    }
+    var wasRecognizing = recognizing;
+    if (wasRecognizing && recog) recog.stop();   // 两套麦克风不同时开
+    currentAudio = null;
+    var box = $("#iv-record-play");
+    box.hidden = true; box.innerHTML = "";
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      var mime = "";
+      ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].some(function (m) {
+        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) { mime = m; return true; }
+        return false;
+      });
+      try { recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+      catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); toast("录音启动失败：" + e.message); return; }
+      recChunks = [];
+      recorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+      recorder.onstop = function () {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        recording = false;
+        if (recTimer) { clearTimeout(recTimer); recTimer = null; }
+        $("#btn-iv-record").textContent = "⏺ 录下我的回答";
+        $("#btn-iv-record").classList.remove("is-rec");
+        if (!recChunks.length) { $("#iv-record-hint").textContent = "没有录到声音，请重试"; return; }
+        var blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" });
+        if (blob.size > 400 * 1024) {
+          $("#iv-record-hint").textContent = "录音 " + Math.round(blob.size / 1024) + "KB，超过 400KB，请重录（控制在 60 秒内）";
+          return;
+        }
+        var reader = new FileReader();
+        reader.onloadend = function () {
+          currentAudio = reader.result;
+          var box = $("#iv-record-play");
+          box.innerHTML = '<audio controls style="width:100%;height:34px" src="' + currentAudio + '"></audio>';
+          box.hidden = false;
+          $("#iv-record-hint").textContent = "已录 " + Math.round(blob.size / 1024) + "KB · 可先试听，不满意就重录";
+        };
+        reader.readAsDataURL(blob);
+      };
+      recorder.start();
+      recording = true;
+      $("#btn-iv-record").textContent = "⏹ 停止录音";
+      $("#btn-iv-record").classList.add("is-rec");
+      $("#iv-record-hint").textContent = "正在录音，最多 60 秒…";
+      recTimer = setTimeout(function () { if (recording && recorder) recorder.stop(); }, 60000);
+    }).catch(function (e) {
+      toast("无法访问麦克风：" + (e.name || e.message));
+    });
+  }
+
+  function audioTag(url, label) {
+    if (!url || String(url).indexOf("data:audio/") !== 0) return "";
+    return '<div class="ans-audio"><span class="tiny">' + esc(label || "我的回答录音") + '</span>' +
+      '<audio controls preload="none" src="' + url + '"></audio></div>';
+  }
+
   /* ---------------- 复盘 ---------------- */
   function renderReview() {
     var list = records();
@@ -852,8 +933,10 @@
         var detail = r.kind === "written"
           ? r.accuracy + "%（" + r.correct + "/" + r.total + "）"
           : (r.score == null ? "未评分" : r.score + " 分");
+        var audio = r.kind === "interview" && r.audio && String(r.audio).indexOf("data:audio/") === 0
+          ? '<div class="hist-audio"><audio controls preload="none" src="' + r.audio + '"></audio></div>' : "";
         return "<tr><td>" + esc(r.time) + "</td><td>" + esc(kind) + "</td><td>" + esc(r.position) +
-          "</td><td class='num'>" + esc(detail) + "</td></tr>";
+          "</td><td class='num'>" + esc(detail) + audio + "</td></tr>";
       }).join("") + "</tbody>";
   }
 
@@ -963,6 +1046,7 @@
     $("#btn-iv-speak").addEventListener("click", function () { speak($("#iv-question").textContent); });
     $("#btn-iv-stop").addEventListener("click", function () { window.speechSynthesis.cancel(); });
     $("#btn-iv-mic").addEventListener("click", toggleMic);
+    $("#btn-iv-record").addEventListener("click", toggleRecording);
     $("#iv-answer").addEventListener("input", updateCounter);
 
     $("#btn-export").addEventListener("click", exportMarkdown);

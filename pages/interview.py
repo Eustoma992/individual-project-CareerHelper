@@ -76,10 +76,15 @@ if state_ok:
                           height=150, key=f"iv_answer_{idx}")
 
     # —— 语音作答：录音 → 本地转写 → 填入回答 —— #
-    audio = st.audio_input("🎤 语音作答：点击录音，说完后点击停止（仅录音，不调用摄像头）",
+    audio = st.audio_input("🎤 语音作答：点击录音，说完后点击停止（录音会随记录保存，供回放）",
                            key=f"iv_mic_{idx}")
     if audio is not None:
         st.audio(audio)
+        # 录音字节暂存会话，提交时随记录落盘（st.audio_input 切题后会清空）
+        raw = audio.getvalue()
+        st.session_state[f"iv_rawaudio_{idx}"] = raw
+        st.session_state[f"iv_audiosuf_{idx}"] = (audio.name.rsplit(".", 1)[-1]
+                                                  if "." in audio.name else "wav")
         transcribe_btn = st.button("🔎 识别录音并填入回答", type="secondary",
                                    key=f"iv_asr_{idx}")
         if transcribe_btn:
@@ -121,7 +126,9 @@ if state_ok:
                             st.session_state["iv_pos"], st.session_state["iv_round"],
                             question, answer, {"score": None, "logic": "已回答，等待追问后的整体评估",
                                                "coverage": "", "suggestions": "追问已加入队列",
-                                               "key_points": []}, is_followup=True)
+                                               "key_points": []}, is_followup=True,
+                            audio_bytes=st.session_state.get(f"iv_rawaudio_{idx}"),
+                            audio_suffix=st.session_state.get(f"iv_audiosuf_{idx}", "wav"))
                         st.session_state["iv_idx"] += 1
                         st.rerun()
                     evaluation = ai_service.evaluate_interview_answer(
@@ -133,12 +140,16 @@ if state_ok:
             user_answer = answer
             st.session_state["iv_last_followup"] = False
 
+        raw_audio = st.session_state.get(f"iv_rawaudio_{idx}")
+        audio_suffix = st.session_state.get(f"iv_audiosuf_{idx}", "wav")
         st.session_state["iv_transcript"].append({
             "question": question, "answer": user_answer,
             "evaluation": evaluation, "is_followup": is_followup,
-            "voice": st.session_state.get(f"iv_voice_{idx}", False)})
+            "voice": st.session_state.get(f"iv_voice_{idx}", False),
+            "audio": raw_audio, "audio_suffix": audio_suffix})
         append_interview_record(st.session_state["iv_pos"], st.session_state["iv_round"],
-                                question, user_answer, evaluation, is_followup)
+                                question, user_answer, evaluation, is_followup,
+                                audio_bytes=raw_audio, audio_suffix=audio_suffix)
         st.session_state["iv_idx"] += 1
         st.rerun()
 
@@ -163,12 +174,17 @@ elif "iv_queue" in st.session_state:
             st.markdown(f"- **优化建议：** {ev.get('suggestions', '—')}")
             if ev.get("key_points"):
                 st.markdown("- **高分要点：** " + "；".join(ev["key_points"]))
+            if t.get("audio"):
+                st.markdown("**🔊 听我当时的回答**")
+                st.audio(t["audio"], format="audio/" + t.get("audio_suffix", "wav"))
 
     with st.expander("📼 完整面试回放", expanded=False):
         for i, t in enumerate(transcript):
             st.markdown(f"**[{i+1}] 面试官：** {t['question']}")
             tag = " 🎤（语音作答）" if t.get("voice") else ""
             st.markdown(f"**你：** {t['answer']}{tag}")
+            if t.get("audio"):
+                st.audio(t["audio"], format="audio/" + t.get("audio_suffix", "wav"))
             ev = t["evaluation"]
             st.markdown(f"> 得分 **{ev.get('score')}** · {ev.get('suggestions', '')}")
             st.divider()
