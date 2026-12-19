@@ -33,9 +33,9 @@ def test_seed_data_schema():
         assert freqs == sorted(freqs, reverse=True), name
 
 
-@pytest.mark.parametrize("page", ["pages/dashboard.py", "pages/written.py",
-                                 "pages/interview.py", "pages/profile.py",
-                                 "pages/profile.py"])
+@pytest.mark.parametrize("page", ["pages/4_dashboard.py", "pages/2_written.py",
+                                 "pages/1_interview.py", "pages/3_profile.py",
+                                 "pages/5_data_explorer.py"])
 def test_pages_render(page):
     """五个页面在无 API Key、无历史记录时也应正常渲染。"""
     at = AppTest.from_file(str(ROOT / page), default_timeout=120).run()
@@ -44,7 +44,7 @@ def test_pages_render(page):
 
 def test_dashboard_position_switching():
     """看板切换岗位后不应抛异常（覆盖全部岗位）。"""
-    at = AppTest.from_file(str(ROOT / "pages/dashboard.py"), default_timeout=90).run()
+    at = AppTest.from_file(str(ROOT / "pages/4_dashboard.py"), default_timeout=90).run()
     for name in _positions():
         at.selectbox[0].set_value(name).run()
         assert not at.exception, name
