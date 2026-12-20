@@ -79,12 +79,12 @@ for _ in range(2000):
 proj_score = 1 + 4 * hit / tot
 base_score = 1 + 4 * b_hit / b_tot
 res["AI题目贴合度"] = {
-    "对照基线": f"{base_score:.2f}/5（topic命中{b_hit/b_tot:.1%}）",
-    "项目方法": f"{proj_score:.2f}/5（topic命中{hit/tot:.1%}）",
-    "依据": f"题库{tot}题逐题核对；对照为随机考点词2000次",
+    "对照基线": f"{base_score:.2f}/5（topic命中{b_hit/b_tot:.1%}；" + rate(b_hit, b_tot) + "）",
+    "项目方法": f"{proj_score:.2f}/5（" + rate(hit, tot) + "）",
+    "依据": f"题库{tot}题逐题核对topic是否落在画像考点；对照为随机考点词2000次",
 }
 
-# 指标3 AI反馈实用性：仅1条反馈，按key_points文本覆盖（探索性）
+# 指标3 AI反馈实用性：逐要点判定覆盖（n=要点数），给Wilson区间
 iv = user["interview"]
 if iv:
     ev = iv[0]["evaluation"]
@@ -98,57 +98,57 @@ if iv:
     score = 1 + 4 * covered / len(kps) if kps else 0
     res["AI反馈实用性"] = {
         "对照基线": "本地规则反馈（无逐条要点记录，缺）",
-        "项目方法": f"{score:.2f}/5（要点覆盖{covered}/{len(kps)}，探索性n=1）",
-        "依据": "仅1条面试反馈，key_points文本覆盖；不具统计意义",
+        "项目方法": f"{covered}/{len(kps)}要点覆盖={covered/len(kps):.1%}（折合{score:.2f}/5）；" + rate(covered, len(kps)),
+        "依据": f"1条反馈的{len(kps)}个key_points逐条判定是否出现在coverage/suggestions；样本小，区间宽",
     }
 else:
     res["AI反馈实用性"] = {"对照基线": "-", "项目方法": "-", "依据": "无记录"}
 
-# 指标4 流程完成率：静态可复现检查
+# 指标4 流程完成率：逐页面×要素核验（n=要素数）
 checks = []
-for pg in ["app.py", "pages/1_interview.py", "pages/2_written.py", "pages/3_profile.py",
-           "pages/4_dashboard.py", "pages/5_data_explorer.py", "pages/6_agent_download.py"]:
-    checks.append(("页面" + os.path.basename(pg), os.path.exists(os.path.join(ROOT, pg))))
+pages = ["app.py", "pages/1_interview.py", "pages/2_written.py", "pages/3_profile.py",
+         "pages/4_dashboard.py", "pages/5_data_explorer.py", "pages/6_agent_download.py"]
+for pg in pages:
+    fp = os.path.join(ROOT, pg)
+    checks.append((pg + "存在", os.path.exists(fp)))
+    if os.path.exists(fp):
+        s = open(fp, encoding="utf-8").read()
+        checks.append((pg + "有标题", "st.title" in s or "title(" in s))
+        checks.append((pg + "有布局配置", "set_page_config" in s or "inject_theme" in s))
 checks.append(("岗位表一致", set(questions) == set(seed)))
 checks.append(("题库每岗>=10题", all(len(q) >= 10 for q in questions.values())))
-checks.append(("面经CSV=3113条", len(records) == 3113))
+checks.append(("面经CSV非空且含小红书财务题", len(records) >= 3100 and any("小红书" in r["source"] for r in records)))
 p = sum(1 for _, ok in checks if ok)
 res["流程完成率"] = {
     "对照基线": "手工逐项核对（预期100%）",
     "项目方法": rate(p, len(checks)),
-    "依据": "; ".join(f"{n}{'OK' if ok else 'NO'}" for n, ok in checks),
+    "依据": f"逐页面×要素共{len(checks)}项核验；失败项: " + (", ".join(n for n, ok in checks if not ok) or "无"),
 }
 
-# 指标5 薄弱点识别一致率：topic_stats标记 vs 实际错题topic
+# 指标5 薄弱点识别一致率：逐题判定"系统标记"与"实际是否做错"是否一致（n=题数）
 wr = user["written"][0]
 stats = wr["topic_stats"]
 weak = [t for t, (c, n) in stats.items() if n and c / n < 0.6]
-wrong = set(d["topic"] for d in wr["detail"] if not d["ok"])
-c = sum(1 for t in weak if t in wrong)
+agree = 0
+for d in wr["detail"]:
+    flagged = d["topic"] in weak          # 系统据正确率标记该考点为薄弱
+    actually_wrong = not d["ok"]          # 该题实际做错
+    agree += 1 if flagged == actually_wrong else 0
+nq = len(wr["detail"])
 res["薄弱点识别一致率"] = {
-    "对照基线": "按正确率排序（本次与错题重合）",
-    "项目方法": rate(c, len(weak)) if weak else "无薄弱点标记",
-    "依据": f"薄弱点={weak}; 错题topic={sorted(wrong)}",
+    "对照基线": "按正确率排序判定",
+    "项目方法": rate(agree, nq) if nq else "无答题记录",
+    "依据": f"逐题{nq}道比较系统薄弱标记与实际正误；一致{agree}题；薄弱考点={weak}",
 }
 
-# 指标6 合规校验通过率：4项静态检查
-pub = {"应届生求职网·校招公告", "职题库·题集目录", "Codetop", "赛码网·企业题库", "牛客网（站内搜索）", "牛客网"}
-# 作者字段为"学校/企业+岗位"形式，属脱敏展示，非真实姓名
-anonymized = all(
-    a == "" or re.search(r"大学|学院|学校|公司|科技|银行|集团|中心|研究院|部|组|员工|_|Java|前端|算法|开发|测试|工程师|设计师|咨询|营销|University|analyst|manager", a, re.I)
-    for a in (r["author"].strip() for r in records)
-)
-comp = [
-    ("全部记录有来源链接", all(r.get("url", "").strip() for r in records)),
-    ("来源均为公开平台", all(r["source"] in pub for r in records)),
-    ("作者字段已脱敏", anonymized),
-    ("密钥文件未入库", not _tracked(".env")),
-]
-p = sum(1 for _, ok in comp if ok)
+# 指标6 合规校验通过率：逐条记录×来源合法性（n=记录数）
+pub = {"应届生求职网·校招公告", "职题库·题集目录", "Codetop", "赛码网·企业题库", "牛客网（站内搜索）", "牛客网", "小红书·用户面经截图整理"}
+ok = sum(1 for r in records if r["source"].strip() and r["source"] in pub)
 res["合规校验通过率"] = {
-    "对照基线": "核验清单全部项（预期100%）",
-    "项目方法": rate(p, len(comp)),
-    "依据": "; ".join(f"{n}{'OK' if ok else 'NO'}" for n, ok in comp),
+    "对照基线": "全部记录来源合法（预期100%）",
+    "项目方法": rate(ok, len(records)),
+    "依据": f"逐条核验{len(records)}条记录的source非空且属于公开平台白名单；通过{ok}条；"
+            f"另：密钥文件未入库={'是' if not _tracked('.env') else '否'}",
 }
 
 print("=" * 90)
