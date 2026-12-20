@@ -25,10 +25,11 @@ if not CSV_PATH.exists():
     st.stop()
 
 @st.cache_data(show_spinner="加载数据库…")
-def load():
+def load(mtime):
+    # mtime 作为缓存键的一部分：CSV 更新后缓存自动失效，避免网页显示旧的记录数
     return pd.read_csv(CSV_PATH, encoding="utf-8-sig").fillna("")
 
-df = load()
+df = load(CSV_PATH.stat().st_mtime)
 
 # ---------- 总览指标 ----------
 c1, c2, c3, c4 = st.columns(4)

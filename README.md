@@ -55,7 +55,7 @@
 | 📈 **备考复盘** | 正确率趋势折线、考点掌握度雷达、练习历史，可导出 Markdown 报告 | localStorage + SVG |
 | ⚙️ **AI 增强（可选）** | 访客填入自己的 DeepSeek Key 后解锁：AI 现场出题、深度点评（逻辑/覆盖/建议/高分要点）、真实追问 | fetch 直连 DeepSeek API |
 
-Streamlit 版提供 **`pages/5_data_explorer.py` 真实面经数据库**：浏览 `data/面经数据/records_full.csv`（**3,113 条**真实采集记录，来自牛客网 / Codetop / 职题库 / 赛码网 / 应届生求职网，时间跨度 2017-09 ~ 2026-11），支持按来源、行业、关键词筛选与 CSV 导出；数据由 `scripts/collect_interview_data.py` 从公开页面采集生成，逐条可溯源。面试模拟同样支持回答录音回放。
+Streamlit 版提供 **`pages/5_data_explorer.py` 真实面经数据库**：浏览 `data/面经数据/records_full.csv`（**3,217 条**真实采集记录，来自牛客网 / Codetop / 职题库 / 赛码网 / 应届生求职网，另含小红书用户面经截图整理的财务专业题，时间跨度 2017-09 ~ 2026-11），支持按来源、行业、关键词筛选与 CSV 导出；数据由 `scripts/collect_interview_data.py` 从公开页面采集生成，逐条可溯源。面试模拟同样支持回答录音回放。
 
 设计原则：
 
