@@ -32,3 +32,7 @@ Thumbs.db
 
 # skill 评审的回滚备份（临时产物，不进仓库）
 docs/skill-review/backup-*/
+
+# 数据合并备份与 WPS/Office 临时锁文件
+*.bak
+~$*
