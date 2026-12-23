@@ -44,26 +44,56 @@ profile_topics = {p: set(t["考点"] for t in b["written"]["考点分布"])
                   for p, b in seed.items()}
 all_topics = sorted(set().union(*profile_topics.values()))
 
-# 指标1 考点Top10命中率（仅会计财务岗，语义相似算命中）
-# 口径：分母=会计（财务岗）7个画像考点（不含计算机等其他行业）；
+# 指标1 考点Top10命中率（仅会计财务岗，7类细分为30个细粒度考点，语义相似算命中）
+# 口径：分母=会计（财务岗）画像7大类进一步细分的30个细粒度考点（不含计算机等其他行业）；
 #       分子=被真实财务专业题语义匹配覆盖的考点数；相似关键词也算命中。
 FIN_POS = "会计（财务岗）"
-fin_profile = [t["考点"] for t in seed[FIN_POS]["written"]["考点分布"]]
-# 考点 -> 同义/近义关键词（语义相似也算命中）
+fin_groups = [t["考点"] for t in seed[FIN_POS]["written"]["考点分布"]]
+# 30个细粒度考点（按7大类细分）-> 同义/近义关键词（语义相似也算命中）
 FIN_RULES = {
-    "财务会计基础": ["收入","五步法","可变对价","交易价格","分摊","金融资产","减值","租赁","固定资产","存货","折旧","无形资产","恒等式","权益","长期股权","成本法","权益法","账务","做账","分录","资本化","费用化","权责发生","代理人","主要责任人","现金流","会计","确认","计量","摊销","保证金","小票","商场"],
-    "财务报表与财务分析": ["财务报表","财务分析","偿债","流动比率","速动比率","指标","现金流","净利润","营业收入","利润上升","报表","勾稽","杜邦","ROE","毛利率","净利率","周转","应收","三张报表","分析一家公司","财报"],
-    "税法": ["增值税","企业所得税","所得税","递延","会税差异","税法","税务","消费税","个税","纳税","抵扣","汇算清缴","税种","支柱二","税收","关税"],
-    "成本与管理会计": ["成本","费用","预算","归集","分配","业财融合","降本增效","管理会计","成本控制","决策支持"],
-    "财务管理": ["投资","融资","汇率","货币政策","GDP","资本预算","货币时间价值","资金","财务建模","金融工具","国债","风险","衍生品","蒙代尔","三驾马车","经济形势","收益率","信用管理","债务工具","权益工具","多余资金","银行","保险"],
-    "审计与内部控制": ["审计","函证","内部控制","内控","控制测试","实质性","舞弊","独立性","证据","合规","防范风险","控制制度"],
-    "Excel 与财务数据处理": ["Excel","VLOOKUP","SUMIFS","Power BI","Tableau","数据处理","ERP","财务系统","财务软件","加急"],
+    # 财务会计（8）
+    "收入确认五步法": ["五步法", "可变对价", "交易价格", "收入确认", "分摊交易价格"],
+    "履约义务与控制权": ["履约义务", "控制权", "时段", "时点"],
+    "主要责任人与代理人": ["主要责任人", "代理人"],
+    "金融资产分类与减值": ["金融资产", "减值", "分类", "划分"],
+    "租赁会计处理": ["租赁", "租赁期", "承租人", "出租人", "新租赁准则"],
+    "长期股权投资": ["长期股权", "成本法", "权益法"],
+    "固定资产入账与折旧": ["固定资产", "折旧", "入账"],
+    "研发费用资本化与费用化": ["研发费用", "资本化", "费用化"],
+    # 税法（5）
+    "增值税核算与申报": ["增值税"],
+    "企业所得税核算": ["企业所得税", "所得税的核算"],
+    "递延所得税与会税差异": ["递延所得税", "会税差异", "会计和税收差异", "税收差异"],
+    "个人所得税与支柱二": ["个税", "个人所得税", "支柱二"],
+    "税种识别与消费税": ["消费税", "税种", "开办企业"],
+    # 财务报表与分析（6）
+    "财务报表分析方法": ["财务报表怎么分析", "财务报表分析", "分析一家公司", "报表分析"],
+    "三张报表勾稽关系": ["勾稽", "三张报表"],
+    "现金流量表编制": ["现金流量表", "直接法", "间接法"],
+    "ROE与杜邦分析": ["杜邦", "ROE"],
+    "偿债与盈利能力指标": ["流动比率", "速动比率", "偿债", "毛利率", "净利率", "盈利能力"],
+    "财务分析报告撰写": ["财务分析报告", "报告框架", "撰写要点"],
+    # 成本与管理会计（3）
+    "成本费用归集分配": ["归集", "分配", "成本费用", "费用和成本"],
+    "预算编制与执行": ["预算"],
+    "业财融合与降本增效": ["业财融合", "降本增效"],
+    # 财务管理（4）
+    "债务融资与权益融资": ["融资", "债务工具", "权益工具", "股权融资", "债权融资"],
+    "汇率风险管理": ["汇率", "外汇"],
+    "宏观经济与货币政策": ["GDP", "货币政策", "三驾马车", "国债收益率", "蒙代尔", "经济形势"],
+    "资金管理与投资决策": ["多余资金", "资金计划", "收支平衡", "如何投资"],
+    # 审计与内控（2）
+    "函证与审计程序": ["函证", "审计"],
+    "内部控制与合规": ["内部控制", "内控", "合规", "操作风险"],
+    # Excel与数据处理（2）
+    "Excel函数应用": ["Excel", "VLOOKUP", "SUMIFS"],
+    "财务数据处理与复核": ["准确性", "完整性", "复核", "数据异常", "排查"],
 }
+fin_profile = list(FIN_RULES.keys())
 def fin_match(q):
     out = []
-    for p in fin_profile:
-        key = next((x for x in FIN_RULES if p.startswith(x)), None)
-        if key and any(kw.lower() in q.lower() for kw in FIN_RULES[key]):
+    for p, kws in FIN_RULES.items():
+        if any(kw.lower() in q.lower() for kw in kws):
             out.append(p)
     return out
 fin_csv = os.path.join(ROOT, "data/面经数据/财务专业面题库-截图整理.csv")
@@ -74,45 +104,56 @@ for r in fin_rows:
     for p in fin_match(r["question"]):
         covered[p] += 1
 hit = sum(1 for p in fin_profile if covered[p] > 0)   # 被覆盖的考点数
-tot = len(fin_profile)                                 # 分母=财会7考点
-# 对照基线：从财会题库自身分词随机抽词，看命中考点关键词的比例（纯财会语料，不掺其他行业）
-words = []
+tot = len(fin_profile)                                 # 分母=财会30细粒度考点
+# 对照基线（同构）：保持81道题数、每题词数分布、30考点与关键词规则不变，
+#                  仅把每道题换成从同一财会词表随机拼出的"伪题"，再跑同一套匹配规则
+words, lens = [], []
 for r in fin_rows:
-    words += [w for w in jieba.lcut(r["question"])
-              if len(w) >= 2 and re.search(r"[\u4e00-\u9fa5A-Za-z]", w)]
+    ws = [w for w in jieba.lcut(r["question"])
+          if len(w) >= 2 and re.search(r"[\u4e00-\u9fa5A-Za-z]", w)]
+    words += ws
+    lens.append(len(ws))
 words = sorted(set(words))
-b_hit = b_tot = 0
-for _ in range(2000):
-    for w in random.sample(words, tot):
-        b_tot += 1
-        if any(w in kws for kws in FIN_RULES.values()):
-            b_hit += 1
+base_covs = []
+for _ in range(500):
+    cov = set()
+    for nw in lens:
+        fake_q = "".join(random.choices(words, k=nw))
+        cov.update(fin_match(fake_q))
+    base_covs.append(len(cov))
+b_hit = sum(base_covs) / len(base_covs)
+b_tot = tot
 res["考点Top10命中率"] = {
-    "对照基线": rate(b_hit, b_tot) + "（财会随机词）",
+    "对照基线": f"{b_hit:.1f}/{b_tot}={b_hit/b_tot:.1%}（随机伪题，500轮均值；覆盖数{min(base_covs)}–{max(base_covs)}）",
     "项目方法": rate(hit, tot) + "（财会考点·语义覆盖）",
-    "依据": f"分母仅会计（财务岗）{tot}个考点；{len(fin_rows)}道真实财务专业题语义匹配，"
-            f"被覆盖考点: {[p for p in fin_profile if covered[p]>0]}；对照为财会题库随机词",
+    "依据": f"分母为会计（财务岗）画像7大类细分的{tot}个细粒度考点；{len(fin_rows)}道真实财务专业题语义匹配，"
+            f"覆盖考点 {hit}/{tot}，未覆盖: {[p for p in fin_profile if covered[p]==0] or '无'}；"
+            f"7大类={fin_groups}；对照为同词表同词数随机拼伪题、跑同一关键词规则，与项目方法同单位同口径",
 }
 
-# 指标2 AI题目贴合度：逐题topic是否落在画像考点（项目） vs 随机伪画像（对照）
+# 指标2 AI题目贴合度：逐题topic是否落在画像考点（项目） vs 打乱题目与岗位配对（对照）
 hit = tot = 0
 for p, qs in questions.items():
     for q in qs:
         tot += 1
         hit += 1 if q["topic"] in profile_topics[p] else 0
+items = [(p, q["topic"]) for p, qs in questions.items() for q in qs]
+pos = [p for p, _ in items]
+tops = [t for _, t in items]
 b_hit = b_tot = 0
 for _ in range(2000):
-    p = random.choice(list(questions))
-    topic = random.choice(questions[p])["topic"]
-    fake = set(random.sample(all_topics, min(len(profile_topics[p]), len(all_topics))))
-    b_tot += 1
-    b_hit += 1 if topic in fake else 0
+    shuffled = tops[:]
+    random.shuffle(shuffled)
+    for p, t in zip(pos, shuffled):
+        b_tot += 1
+        b_hit += 1 if t in profile_topics[p] else 0
 proj_score = 1 + 4 * hit / tot
 base_score = 1 + 4 * b_hit / b_tot
 res["AI题目贴合度"] = {
     "对照基线": f"{base_score:.2f}/5（topic命中{b_hit/b_tot:.1%}；" + rate(b_hit, b_tot) + "）",
     "项目方法": f"{proj_score:.2f}/5（" + rate(hit, tot) + "）",
-    "依据": f"题库{tot}题逐题核对topic是否落在画像考点；对照为随机考点词2000次",
+    "依据": f"题库{tot}题逐题核对topic是否落在画像考点；对照为保持每岗位题数、每个topic出现次数不变，"
+            f"随机打乱题目与岗位配对2000次（同题同画像，仅随机化对应关系）",
 }
 
 # 指标3 AI反馈实用性：逐要点判定覆盖（n=要点数），给Wilson区间
