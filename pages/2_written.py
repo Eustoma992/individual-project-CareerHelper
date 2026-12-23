@@ -8,11 +8,10 @@ import streamlit as st
 from modules import ai_service
 from modules.data_service import (append_written_record, load_records,
                                    load_seed_data)
-from modules.ui import inject_theme, sidebar_status
+from modules.ui import inject_theme
 
 st.set_page_config(page_title="AI笔试模拟", page_icon="✍️", layout="wide")
 inject_theme()
-sidebar_status()
 st.title("✍️ AI 笔试模拟")
 st.caption("题目由 AI 依据岗位考情统计结果生成：考点覆盖贴合统计占比，答题后自动评分并定位薄弱考点")
 

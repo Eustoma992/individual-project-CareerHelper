@@ -8,11 +8,10 @@ import streamlit as st
 from modules import ai_service, speech
 from modules.data_service import (append_interview_record, load_records,
                                    load_seed_data)
-from modules.ui import inject_theme, sidebar_status
+from modules.ui import inject_theme
 
 st.set_page_config(page_title="AI面试模拟", page_icon="🎤", layout="wide")
 inject_theme()
-sidebar_status()
 st.title("🎤 AI 面试模拟")
 st.caption("按岗位高频面试题依次提问，支持多轮追问；AI 结合岗位特征评估逻辑框架与关键信息覆盖")
 

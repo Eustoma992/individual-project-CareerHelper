@@ -9,11 +9,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from modules import visual
 from modules.ai_service import polish_position_intro
 from modules.data_service import load_seed_data
-from modules.ui import inject_theme, sidebar_status
+from modules.ui import inject_theme
 
 st.set_page_config(page_title="岗位数据看板", page_icon="📊", layout="wide")
 inject_theme()
-sidebar_status()
 
 st.title("📊 岗位数据看板")
 st.caption("数据来源：公开求职网站笔试真题与面经 → pandas 频次统计 + jieba 关键词提取")

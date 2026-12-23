@@ -8,11 +8,10 @@ import streamlit as st
 from modules import visual
 from modules.data_service import (build_topic_mastery, load_records,
                                    written_history_df)
-from modules.ui import inject_theme, sidebar_status
+from modules.ui import inject_theme
 
 st.set_page_config(page_title="个人备考仪表盘", page_icon="📈", layout="wide")
 inject_theme()
-sidebar_status()
 st.title("📈 个人备考数据仪表盘")
 st.caption("所有笔试/面试模拟记录自动同步至此，量化呈现你的备考进步")
 

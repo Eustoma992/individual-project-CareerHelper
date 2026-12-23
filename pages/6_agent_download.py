@@ -10,11 +10,10 @@ import streamlit as st
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from modules.ui import inject_theme, sidebar_status
+from modules.ui import inject_theme
 
 st.set_page_config(page_title="智能体团队下载", page_icon="🤖", layout="wide")
 inject_theme()
-sidebar_status()
 
 AGENTS_DIR = ROOT / "agents"
 

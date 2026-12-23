@@ -6,11 +6,10 @@ import pandas as pd
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from modules.ui import inject_theme, sidebar_status
+from modules.ui import inject_theme
 
 st.set_page_config(page_title="真实面经数据库", page_icon="🗂", layout="wide")
 inject_theme()
-sidebar_status()
 
 CSV_PATH = pathlib.Path(__file__).resolve().parent.parent / "data" / "面经数据" / "records_full.csv"
 
