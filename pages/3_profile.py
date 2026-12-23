@@ -7,6 +7,7 @@ import streamlit as st
 
 from modules import visual
 from modules.data_service import (build_topic_mastery, load_records,
+                                   load_sessions, session_to_markdown,
                                    written_history_df)
 from modules.ui import inject_theme
 
@@ -85,3 +86,33 @@ if ivs:
                 st.markdown("- **高分要点：** " + "；".join(ev["key_points"]))
 else:
     st.info("暂无面试记录")
+
+st.divider()
+st.markdown("##### 💾 已保存的完整模拟存档")
+sessions = load_sessions()
+saved_list = ([("written", s) for s in sessions["written"]]
+              + [("interview", s) for s in sessions["interview"]])
+saved_list.sort(key=lambda x: x[1].get("ts", 0), reverse=True)
+if pf:
+    saved_list = [(k, s) for k, s in saved_list if s.get("position") == pf]
+if saved_list:
+    for j, (kind, s) in enumerate(saved_list):
+        label = "笔试" if kind == "written" else "面试"
+        cnt = s.get("count", len(s.get("items", [])))
+        summary = " · ".join(f"{k} {v}" for k, v in (s.get("summary") or {}).items())
+        with st.expander(f"💾 [{s['time']}] {label} · {s['position']} · {cnt}题"
+                         + (f" · {summary}" if summary else "")):
+            for i, it in enumerate(s.get("items", []), 1):
+                st.markdown(f"**第{i}题**" + (f"（{it['topic']}）" if it.get("topic") else "")
+                            + (f" · 得分 {it['score']}" if it.get("score") is not None else ""))
+                st.markdown(f"**题干：** {it.get('question', '')}")
+                st.markdown(f"**作答：** {it.get('answer', '') or '（未作答）'}")
+                st.markdown(f"**AI 反馈建议：** {it.get('feedback', '') or '—'}")
+                st.divider()
+            fname = (f"{label}模拟_{s['position']}_"
+                     f"{s['time'].replace('-', '').replace(':', '').replace(' ', '_')}.md")
+            st.download_button("⬇️ 下载该次存档（Markdown）",
+                               data=session_to_markdown(s, kind).encode("utf-8"),
+                               file_name=fname, key=f"dl_saved_{j}", type="secondary")
+else:
+    st.info("暂无存档。完成模拟后点击「💾 保存本次题干、作答与 AI 反馈建议」即可留存完整记录。")

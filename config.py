@@ -58,3 +58,4 @@ def has_api_key():
 DATA_DIR = pathlib.Path(_read_secret("JOBPREP_DATA_DIR", str(BASE_DIR / "data")))
 SEED_DATA_PATH = DATA_DIR / "seed_data.json"
 USER_RECORDS_PATH = DATA_DIR / "user_records.json"
+SESSION_RECORDS_PATH = DATA_DIR / "simulation_sessions.json"

@@ -116,6 +116,32 @@ def generate_interview_followup(position, question, user_answer, history_brief="
     return chat([{"role": "user", "content": prompt}], temperature=0.8).strip()
 
 
+def explain_selection(question, reference_answer, explanation, selected_text,
+                      user_question, history=None):
+    """AI 助手：针对用户圈画的解析片段与提问，结合题目上下文做进一步解答。
+
+    selected_text 为空时按整段解析 + 自由提问处理；history 为最近若干轮
+    [{'role': 'user'|'assistant', 'content': str}]，用于连续追问。
+    """
+    hist = ""
+    if history:
+        hist = "\n".join(
+            f"{'用户' if m.get('role') == 'user' else '助手'}：{m.get('content', '')}"
+            for m in history[-6:])
+    focus = selected_text.strip() or "（未圈画具体片段，请围绕整段解析回答）"
+    prompt = f"""你是校招备考 AI 助手，负责把题目解析讲透。用户会圈画解析中看不懂的地方并提问，请聚焦他卡住的点做进一步解答，必要时拆解步骤、举例说明或补充易错点；不要整段复述原解析，也不要给出与解析矛盾的答案。
+
+题目：{question}
+参考答案：{reference_answer}
+原有解析：{explanation}
+用户圈画的片段：{focus}
+用户提问：{user_question}
+此前对话：{hist or '（无）'}
+
+请直接输出清晰、可操作的解答，语气简洁自然。"""
+    return chat([{"role": "user", "content": prompt}], temperature=0.4).strip()
+
+
 def polish_position_intro(position, stats_summary):
     """基于考情统计生成一段岗位考情解读，失败时返回 None。"""
     try:

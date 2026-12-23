@@ -7,7 +7,7 @@ from datetime import datetime
 import pandas as pd
 import streamlit as st
 
-from config import SEED_DATA_PATH, USER_RECORDS_PATH
+from config import SEED_DATA_PATH, SESSION_RECORDS_PATH, USER_RECORDS_PATH
 
 
 @st.cache_data
@@ -103,3 +103,70 @@ def written_history_df(position=None):
     df = pd.DataFrame(records)
     df["序号"] = range(1, len(df) + 1)
     return df[["序号", "time", "position", "total", "correct", "accuracy"]]
+
+
+# ---------- 整次模拟存档（题干 + 作答 + AI 反馈建议） ----------
+def load_sessions():
+    """读取已保存的完整模拟会话，返回 {'written': [], 'interview': []}。"""
+    if SESSION_RECORDS_PATH.exists():
+        try:
+            with open(SESSION_RECORDS_PATH, encoding="utf-8") as f:
+                data = json.load(f)
+            return {"written": data.get("written", []),
+                    "interview": data.get("interview", [])}
+        except Exception:
+            pass
+    return {"written": [], "interview": []}
+
+
+def save_sessions(sessions):
+    SESSION_RECORDS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(SESSION_RECORDS_PATH, "w", encoding="utf-8") as f:
+        json.dump(sessions, f, ensure_ascii=False, indent=2)
+
+
+def append_simulation_session(kind, position, round_name, items, summary=None):
+    """保存一次完整模拟会话。
+
+    kind: 'written' 或 'interview'
+    items: [{'question', 'answer', 'feedback', 'score', 'topic'(可选)}]
+    summary: 会话级汇总指标字典
+    返回本次会话记录，供即时下载导出。
+    """
+    sessions = load_sessions()
+    entry = {
+        "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "ts": time.time(),
+        "position": position,
+        "round": round_name,
+        "count": len(items),
+        "summary": summary or {},
+        "items": items,
+    }
+    sessions.setdefault(kind, []).append(entry)
+    save_sessions(sessions)
+    return entry
+
+
+def session_to_markdown(entry, kind):
+    """把一次模拟会话导出为 Markdown，便于本地留存与复盘。"""
+    title = "笔试模拟" if kind == "written" else "面试模拟"
+    lines = [f"# {title}记录", "",
+             f"- 时间：{entry['time']}",
+             f"- 岗位：{entry['position']}",
+             f"- 轮次：{entry.get('round') or '—'}",
+             f"- 题数：{entry.get('count', len(entry.get('items', [])))}"]
+    for k, v in (entry.get("summary") or {}).items():
+        lines.append(f"- {k}：{v}")
+    lines.append("")
+    for i, it in enumerate(entry.get("items", []), 1):
+        lines.append(f"## 第{i}题" + (f"（{it['topic']}）" if it.get("topic") else ""))
+        lines.append(f"**题干：** {it.get('question', '')}")
+        lines.append("")
+        lines.append(f"**作答：** {it.get('answer', '') or '（未作答）'}")
+        lines.append("")
+        lines.append(f"**AI 反馈建议：** {it.get('feedback', '') or '—'}")
+        if it.get("score") is not None:
+            lines.append(f"**得分：** {it['score']}")
+        lines.append("")
+    return "\n".join(lines)

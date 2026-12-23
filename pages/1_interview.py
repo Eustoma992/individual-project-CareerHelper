@@ -6,8 +6,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import streamlit as st
 
 from modules import ai_service, speech
-from modules.data_service import (append_interview_record, load_records,
-                                   load_seed_data)
+from modules.data_service import (append_interview_record,
+                                   append_simulation_session, load_records,
+                                   load_seed_data, session_to_markdown)
 from modules.ui import inject_theme
 
 st.set_page_config(page_title="AI面试模拟", page_icon="🎤", layout="wide")
@@ -35,7 +36,7 @@ if st.button("🎬 开始新一轮模拟面试", type="primary"):
         queue = [q["问题"] for q in (behav[:3] + prof[:1])]
     st.session_state.update({
         "iv_queue": queue, "iv_idx": 0, "iv_transcript": [],
-        "iv_followups": 0, "iv_round": round_name,
+        "iv_followups": 0, "iv_round": round_name, "iv_saved_session": None,
     })  # 注意：岗位由上方 selectbox（key="iv_pos"）自动维护，不能再写入，否则报状态冲突
     st.rerun()
 
@@ -187,6 +188,41 @@ elif "iv_queue" in st.session_state:
             ev = t["evaluation"]
             st.markdown(f"> 得分 **{ev.get('score')}** · {ev.get('suggestions', '')}")
             st.divider()
+
+    # 保存本次整轮：题干 + 作答 + AI 评估建议
+    st.markdown("##### 💾 保存本次模拟记录")
+    if st.button("💾 保存本次题干、作答与 AI 反馈建议", type="primary",
+                 key="iv_save_session"):
+        if not st.session_state.get("iv_saved_session"):
+            items = []
+            for t in transcript:
+                ev = t["evaluation"]
+                parts = []
+                if ev.get("logic"):
+                    parts.append(f"逻辑框架：{ev['logic']}")
+                if ev.get("coverage"):
+                    parts.append(f"关键信息覆盖：{ev['coverage']}")
+                if ev.get("suggestions"):
+                    parts.append(f"优化建议：{ev['suggestions']}")
+                if ev.get("key_points"):
+                    parts.append("高分要点：" + "；".join(ev["key_points"]))
+                items.append({"question": t["question"], "answer": t["answer"],
+                              "feedback": "\n".join(parts) or "—",
+                              "score": ev.get("score")})
+            entry = append_simulation_session(
+                "interview", st.session_state["iv_pos"],
+                st.session_state["iv_round"], items,
+                {"回答题数": len(transcript),
+                 "平均得分": f"{sum(scores) / len(scores):.0f}" if scores else "—",
+                 "失分点数": len(weak)})
+            st.session_state["iv_saved_session"] = entry
+            st.success("已保存本次模拟记录，可在「📈 个人档案」查看完整存档。")
+    saved = st.session_state.get("iv_saved_session")
+    if saved:
+        fname = f"面试模拟_{saved['position']}_{saved['time'].replace('-', '').replace(':', '').replace(' ', '_')}.md"
+        st.download_button("⬇️ 下载本次模拟记录（Markdown）",
+                           data=session_to_markdown(saved, "interview").encode("utf-8"),
+                           file_name=fname, type="secondary")
 else:
     st.info("👆 选择岗位与轮次后，点击「开始新一轮模拟面试」。题目来自该岗位真实面经中的高频问题，"
             "支持 **🎤 麦克风语音作答**（本地转写，不上传录音）或打字作答，"
