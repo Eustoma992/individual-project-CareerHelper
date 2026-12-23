@@ -2,6 +2,16 @@
 """应用入口：全局主题与侧边栏中英对照导航"""
 import streamlit as st
 
+# 云端增量部署时若旧版 data_service 仍留在进程缓存中，主动重载以匹配最新页面代码
+import importlib
+from modules import data_service as _ds
+
+if not hasattr(_ds, "append_simulation_session"):
+    import config
+
+    importlib.reload(config)
+    importlib.reload(_ds)
+
 from modules.ui import inject_theme, sidebar_status
 
 APP_TITLE = "大学生实习&校招笔面试数据分析辅导工具"
