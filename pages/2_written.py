@@ -103,7 +103,10 @@ if "wq_questions" in st.session_state:
                     qtype = q.get("type", "单选")
                     user = st.session_state.get(f"ans_{i}")
                     if qtype in ("单选", "多选"):
-                        user = {o[0] for o in (user or []) if isinstance(o, str) and o}
+                        if isinstance(user, str):
+                            user = {user.strip()[0]} if user.strip() else set()
+                        else:
+                            user = {o[0] for o in (user or []) if isinstance(o, str) and o}
                     ok, score, comment = grade(q, user)
                     topic = q.get("topic", "未分类")
                     a = topic_stats.setdefault(topic, [0, 0])
@@ -113,15 +116,22 @@ if "wq_questions" in st.session_state:
                                     "ai_comment": comment})
                 total = len(qs)
                 correct = sum(1 for r in results if r["ok"])
+                details = []
+                for r in results:
+                    user = r["user"]
+                    if isinstance(user, (set, list)):
+                        user = ",".join(sorted(user)) or "（未作答）"
+                    details.append({
+                        "question": r["q"]["question"],
+                        "topic": r["q"].get("topic"),
+                        "user": user,
+                        "answer": r["q"].get("answer"),
+                        "explanation": r["q"].get("explanation", ""),
+                        "ok": r["ok"], "score": r["score"],
+                    })
                 append_written_record(st.session_state.get("wq_pos", pos), total,
                                       correct, correct / total * 100, topic_stats,
-                                      [{"question": r["q"]["question"],
-                                        "topic": r["q"].get("topic"),
-                                        "user": r["user"],
-                                        "answer": r["q"].get("answer"),
-                                        "explanation": r["q"].get("explanation", ""),
-                                        "ok": r["ok"], "score": r["score"]}
-                                       for r in results])
+                                      details)
                 st.session_state.update({"wq_results": results, "wq_submitted": True})
             st.rerun()
 

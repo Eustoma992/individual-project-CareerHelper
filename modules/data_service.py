@@ -24,10 +24,26 @@ def load_records():
     return {"written": [], "interview": []}
 
 
+def _json_safe(obj):
+    """持久化前清洗数据，避免 set / numpy 标量等类型导致 json.dump 失败。"""
+    if isinstance(obj, (set, frozenset, tuple, list)):
+        return [_json_safe(x) for x in obj]
+    if isinstance(obj, dict):
+        return {str(k): _json_safe(v) for k, v in obj.items()}
+    if obj is None or isinstance(obj, (str, int, float, bool)):
+        return obj
+    if hasattr(obj, "item"):
+        try:
+            return _json_safe(obj.item())
+        except Exception:
+            pass
+    return str(obj)
+
+
 def save_records(records):
     USER_RECORDS_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(USER_RECORDS_PATH, "w", encoding="utf-8") as f:
-        json.dump(records, f, ensure_ascii=False, indent=2)
+        json.dump(_json_safe(records), f, ensure_ascii=False, indent=2)
 
 
 def append_written_record(position, total, correct_count, accuracy,
@@ -122,7 +138,7 @@ def load_sessions():
 def save_sessions(sessions):
     SESSION_RECORDS_PATH.parent.mkdir(parents=True, exist_ok=True)
     with open(SESSION_RECORDS_PATH, "w", encoding="utf-8") as f:
-        json.dump(sessions, f, ensure_ascii=False, indent=2)
+        json.dump(_json_safe(sessions), f, ensure_ascii=False, indent=2)
 
 
 def append_simulation_session(kind, position, round_name, items, summary=None):
