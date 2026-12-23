@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """数据服务：种子考情数据加载 + 用户作答记录的持久化与统计。"""
 import json
+import os
 import time
 from datetime import datetime
 
@@ -17,10 +18,16 @@ def load_seed_data():
 
 
 def load_records():
-    """读取用户作答记录（笔试会话 + 面试会话）。"""
+    """读取用户作答记录（笔试会话 + 面试会话）。文件损坏时降级为空记录。"""
     if USER_RECORDS_PATH.exists():
-        with open(USER_RECORDS_PATH, encoding="utf-8") as f:
-            return json.load(f)
+        try:
+            with open(USER_RECORDS_PATH, encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                return {"written": data.get("written", []),
+                        "interview": data.get("interview", [])}
+        except (json.JSONDecodeError, OSError, ValueError):
+            pass
     return {"written": [], "interview": []}
 
 
@@ -40,10 +47,18 @@ def _json_safe(obj):
     return str(obj)
 
 
+def _atomic_write_json(path, data):
+    """先写临时文件再替换，避免序列化失败或中断导致原文件被截断成半截 JSON。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(_json_safe(data), ensure_ascii=False, indent=2)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(payload)
+    os.replace(tmp, path)
+
+
 def save_records(records):
-    USER_RECORDS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(USER_RECORDS_PATH, "w", encoding="utf-8") as f:
-        json.dump(_json_safe(records), f, ensure_ascii=False, indent=2)
+    _atomic_write_json(USER_RECORDS_PATH, records)
 
 
 def append_written_record(position, total, correct_count, accuracy,
@@ -136,9 +151,7 @@ def load_sessions():
 
 
 def save_sessions(sessions):
-    SESSION_RECORDS_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(SESSION_RECORDS_PATH, "w", encoding="utf-8") as f:
-        json.dump(_json_safe(sessions), f, ensure_ascii=False, indent=2)
+    _atomic_write_json(SESSION_RECORDS_PATH, sessions)
 
 
 def append_simulation_session(kind, position, round_name, items, summary=None):
