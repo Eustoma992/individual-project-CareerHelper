@@ -16,8 +16,8 @@ h1, h2, h3 { color: #1F4E79 !important; }
 [data-testid="stSidebar"] button[aria-pressed] [data-testid="stIconMaterial"] {
     color:#1F4E79 !important;
 }
-[data-testid="stSidebar"] button[aria-label^="Help for"] svg,
-[data-testid="stSidebar"] button[aria-label^="Help for"] svg * {
+[data-testid="stSidebar"] [data-testid="stTextInput"] [data-testid="stTooltipIcon"] button svg,
+[data-testid="stSidebar"] [data-testid="stTextInput"] [data-testid="stTooltipIcon"] button svg * {
     color:#FFFFFF !important;
     fill:none !important;
     stroke:#FFFFFF !important;
