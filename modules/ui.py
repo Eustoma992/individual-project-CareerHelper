@@ -17,7 +17,13 @@ h1, h2, h3 { color: #1F4E79 !important; }
 .st-key-save_user_api_key button,
 .st-key-save_user_api_key button:disabled,
 [data-testid="stSidebar"] .stButton button,
-[data-testid="stSidebar"] .stButton button:disabled { color:#1F4E79 !important; }
+[data-testid="stSidebar"] .stButton button:disabled,
+[data-testid="stSidebar"] .stButton button p,
+[data-testid="stSidebar"] .stButton button span,
+[data-testid="stSidebar"] .stButton button div {
+    color:#1F4E79 !important;
+    -webkit-text-fill-color:#1F4E79 !important;
+}
 </style>
 """
 
