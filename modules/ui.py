@@ -19,6 +19,9 @@ h1, h2, h3 { color: #1F4E79 !important; }
     fill:#1F4E79 !important;
     stroke:#1F4E79 !important;
 }
+[data-testid="stSidebar"] button[aria-pressed] [data-testid="stIconMaterial"] {
+    color:#1F4E79 !important;
+}
 .stButton > button[kind="primary"] { background:#1F4E79; border-color:#1F4E79; }
 .st-key-save_user_api_key button,
 .st-key-save_user_api_key button:disabled,
