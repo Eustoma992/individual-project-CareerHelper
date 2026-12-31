@@ -13,9 +13,10 @@ h1, h2, h3 { color: #1F4E79 !important; }
 [data-testid="stSidebar"] * { color: #EAF2FA !important; }
 [data-testid="stSidebar"] input { background:#F4F8FC !important; color:#0F2C4C !important; }
 [data-testid="stSidebar"] input::placeholder { color:#5A6B7B !important; }
-[data-testid="stSidebar"] [data-testid="stTextInput"] button svg,
-[data-testid="stSidebar"] [data-testid="stTextInput"] button svg * {
+[data-testid="stSidebar"] button svg,
+[data-testid="stSidebar"] button svg * {
     color:#1F4E79 !important;
+    fill:#1F4E79 !important;
     stroke:#1F4E79 !important;
 }
 .stButton > button[kind="primary"] { background:#1F4E79; border-color:#1F4E79; }
