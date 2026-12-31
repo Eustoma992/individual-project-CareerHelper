@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
 """全局配置：API 凭据、模型与数据路径。
 
-密钥读取优先级（前者覆盖后者）：
-1. 环境变量 ``DEEPSEEK_API_KEY``（本地开发可写在项目根目录的 ``.env``，启动时自动载入）
-2. Streamlit Secrets（``.streamlit/secrets.toml`` 或部署平台的 Secrets 面板）
-3. 空字符串（此时 AI 功能会给出配置提示，而不是直接抛 401）
+网页端由用户在侧边栏自行填写 DeepSeek API Key，Key 只保存在当前 Streamlit 会话中。
+本地开发可选使用环境变量 ``DEEPSEEK_API_KEY`` 作为回退（可写在项目根目录的 ``.env``）；
+Streamlit Secrets 中的 ``DEEPSEEK_API_KEY`` 不再被网页读取，避免部署后显示为“已配置”。
 
 仓库中不保存任何真实密钥，请勿把 ``.env`` / secrets.toml 提交到版本库。
 """
@@ -24,17 +23,13 @@ except Exception:
 
 
 def _read_secret(name, default=""):
-    """按「环境变量 → st.secrets」的顺序读取配置，任何异常都安全降级。
-
-    显式设置为空字符串的环境变量视为「主动清空」，不再回落到 secrets，
-    便于测试与临时关闭 AI 功能。
-    """
+    """按「环境变量 → st.secrets」的顺序读取非敏感配置，任何异常都安全降级。"""
     if name in os.environ:
         return os.environ[name].strip()
     try:
         import streamlit as st
 
-        value = st.secrets.get(name)  # 非运行时环境下会抛异常，已被捕获
+        value = st.secrets.get(name)
         if value:
             return str(value).strip()
     except Exception:
@@ -43,14 +38,52 @@ def _read_secret(name, default=""):
 
 
 # ---------- DeepSeek API ----------
-DEEPSEEK_API_KEY = _read_secret("DEEPSEEK_API_KEY")
+# 网页端不读取 st.secrets 中的 Key；这里只保留本地 .env / 环境变量作为开发回退。
+DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "").strip()
 DEEPSEEK_BASE_URL = _read_secret("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
 DEEPSEEK_MODEL = _read_secret("DEEPSEEK_MODEL", "deepseek-chat")
 
+USER_API_KEY_STATE = "user_deepseek_api_key"
+
+
+def get_user_api_key():
+    """读取当前会话中用户填写的 Key；非 Streamlit 运行时返回空字符串。"""
+    try:
+        import streamlit as st
+
+        return str(st.session_state.get(USER_API_KEY_STATE, "") or "").strip()
+    except Exception:
+        return ""
+
+
+def set_user_api_key(key):
+    """把 Key 保存到当前会话，不写入磁盘或云端 Secrets。"""
+    try:
+        import streamlit as st
+
+        st.session_state[USER_API_KEY_STATE] = (key or "").strip()
+    except Exception:
+        pass
+
+
+def clear_user_api_key():
+    """清除当前会话中的 Key。"""
+    try:
+        import streamlit as st
+
+        st.session_state.pop(USER_API_KEY_STATE, None)
+    except Exception:
+        pass
+
+
+def get_api_key():
+    """实际使用的 Key：当前会话填写值优先，本地环境变量作为回退。"""
+    return get_user_api_key() or DEEPSEEK_API_KEY
+
 
 def has_api_key():
-    """是否已配置可用的 API Key（页面层据此提示用户）。"""
-    return bool(DEEPSEEK_API_KEY)
+    """是否已有可用的 API Key（页面层据此提示用户）。"""
+    return bool(get_api_key())
 
 
 # ---------- 数据文件 ----------

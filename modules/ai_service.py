@@ -5,23 +5,23 @@ import re
 
 import requests
 
-from config import DEEPSEEK_API_KEY, DEEPSEEK_BASE_URL, DEEPSEEK_MODEL
+from config import DEEPSEEK_BASE_URL, DEEPSEEK_MODEL, get_api_key
 
 
 NO_KEY_HINT = (
-    "未配置 DeepSeek API Key。请在环境变量 `DEEPSEEK_API_KEY`、"
-    "或 `.streamlit/secrets.toml`（部署时用 Secrets 面板）中填入你的 key，"
-    "格式参考 `.streamlit/secrets.toml.example`。"
+    "未填写 DeepSeek API Key。请在左侧侧边栏的「DeepSeek API」中"
+    "输入并保存你的 Key；Key 只保留在当前会话中。"
 )
 
 
 def chat(messages, temperature=0.7, timeout=120):
     """调用 DeepSeek chat/completions，返回文本；失败抛出异常。"""
-    if not DEEPSEEK_API_KEY:
+    api_key = get_api_key()
+    if not api_key:
         raise RuntimeError(NO_KEY_HINT)
     resp = requests.post(
         f"{DEEPSEEK_BASE_URL}/chat/completions",
-        headers={"Authorization": f"Bearer {DEEPSEEK_API_KEY}"},
+        headers={"Authorization": f"Bearer {api_key}"},
         json={"model": DEEPSEEK_MODEL, "messages": messages, "temperature": temperature},
         timeout=timeout,
     )

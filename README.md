@@ -82,8 +82,10 @@ python -m http.server 8080
 
 ```bash
 pip install -r requirements.txt
-streamlit run app.py     # API Key 配置见 .streamlit/secrets.toml.example
+streamlit run app.py     # 启动后在左侧边栏填写 DeepSeek API Key
 ```
+
+Streamlit 版不再读取 Streamlit Secrets 中的 `DEEPSEEK_API_KEY`。启动后直接在左侧边栏输入并保存自己的 Key 即可，Key 只保存在当前会话中，可随时清除；本地开发也可选用环境变量或 `.env` 作为回退。
 
 ## AI 能力说明
 

@@ -54,7 +54,48 @@ def test_ai_without_key_raises_friendly_error():
     """未配置 Key 时，AI 调用应给出可操作的提示而非 401。"""
     from modules import ai_service
 
-    with pytest.raises(RuntimeError, match="DEEPSEEK_API_KEY"):
+    with pytest.raises(RuntimeError, match="DeepSeek API"):
         ai_service.chat([{"role": "user", "content": "ping"}])
+
+
+def test_chat_uses_configured_key(monkeypatch):
+    """AI 调用应动态读取当前 Key，并放入 Authorization 请求头。"""
+    import config
+    from modules import ai_service
+
+    seen = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "pong"}}]}
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        seen.update(url=url, headers=headers, payload=json)
+        return FakeResponse()
+
+    monkeypatch.setattr(config, "DEEPSEEK_API_KEY", "sk-test-env")
+    monkeypatch.setattr(ai_service.requests, "post", fake_post)
+    assert ai_service.chat([{"role": "user", "content": "ping"}]) == "pong"
+    assert seen["headers"]["Authorization"] == "Bearer sk-test-env"
+    assert seen["payload"]["messages"][0]["content"] == "ping"
+
+
+def test_sidebar_api_key_input_roundtrip():
+    """侧边栏可以填写并清除当前会话 Key，且不产生页面异常。"""
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120).run()
+    assert not at.exception, [e.message for e in at.exception]
+
+    at.text_input(key="api_key_input").set_value("sk-test-session")
+    [b for b in at.button if b.key == "save_user_api_key"][0].click().run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert any("已填写" in c.value for c in at.caption)
+
+    [b for b in at.button if b.key == "clear_user_api_key"][0].click().run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert at.text_input(key="api_key_input").value == ""
+    assert not any("已填写" in c.value for c in at.caption)
 
 

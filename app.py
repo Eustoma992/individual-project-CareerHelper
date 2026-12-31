@@ -2,15 +2,17 @@
 """应用入口：全局主题与侧边栏中英对照导航"""
 import streamlit as st
 
-# 云端增量部署时若旧版 data_service 仍留在进程缓存中，主动重载以匹配最新页面代码
+# 云端增量部署时若旧版模块仍留在进程缓存中，主动重载以匹配最新页面代码
 import importlib
-from modules import data_service as _ds
+import config
+from modules import ai_service as _ai, data_service as _ds
 
-if not hasattr(_ds, "append_simulation_session"):
-    import config
-
+if (not hasattr(_ds, "append_simulation_session")
+        or not hasattr(config, "get_api_key")
+        or not hasattr(_ai, "get_api_key")):
     importlib.reload(config)
     importlib.reload(_ds)
+    importlib.reload(_ai)
 
 from modules.ui import inject_theme, sidebar_status
 
