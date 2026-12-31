@@ -16,8 +16,8 @@ h1, h2, h3 { color: #1F4E79 !important; }
 [data-testid="stSidebar"] button[aria-pressed] [data-testid="stIconMaterial"] {
     color:#1F4E79 !important;
 }
-[data-testid="stSidebar"] [data-testid="stTextInput"] [data-testid="stTooltipIcon"] button svg,
-[data-testid="stSidebar"] [data-testid="stTextInput"] [data-testid="stTooltipIcon"] button svg * {
+[data-testid="stSidebar"] button svg,
+[data-testid="stSidebar"] button svg * {
     color:#FFFFFF !important;
     fill:none !important;
     stroke:#FFFFFF !important;
@@ -32,6 +32,12 @@ h1, h2, h3 { color: #1F4E79 !important; }
 [data-testid="stSidebar"] .stButton button div {
     color:#1F4E79 !important;
     -webkit-text-fill-color:#1F4E79 !important;
+}
+[data-testid="stSidebar"] .stButton button:hover p,
+[data-testid="stSidebar"] .stButton button:hover span,
+[data-testid="stSidebar"] .stButton button:hover div {
+    color:#FFFFFF !important;
+    -webkit-text-fill-color:#FFFFFF !important;
 }
 </style>
 """
