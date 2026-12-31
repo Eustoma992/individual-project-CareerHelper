@@ -14,6 +14,8 @@ h1, h2, h3 { color: #1F4E79 !important; }
 [data-testid="stSidebar"] input { background:#F4F8FC !important; color:#0F2C4C !important; }
 [data-testid="stSidebar"] input::placeholder { color:#5A6B7B !important; }
 .stButton > button[kind="primary"] { background:#1F4E79; border-color:#1F4E79; }
+.st-key-save_user_api_key button,
+.st-key-save_user_api_key button:disabled { color:#1F4E79 !important; }
 </style>
 """
 
